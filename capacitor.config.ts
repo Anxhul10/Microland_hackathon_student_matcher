@@ -1,9 +1,13 @@
-import type { CapacitorConfig } from '@capacitor/cli';
+import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'com.teamx.com',
-  appName: 'student.matcher.capacitor',
-  webDir: 'dist'
-};
+  appName: 'SquadUp',
+  webDir: 'dist',
+  server: {
+    androidScheme: 'http',
+    cleartext: true,
+  },
+}
 
-export default config;
+export default config

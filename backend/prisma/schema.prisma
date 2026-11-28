@@ -1,0 +1,99 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String        @id @default(uuid())
+  email         String        @unique
+  passwordHash  String
+  name          String
+  bio           String?
+  college       String?
+  availability  String?
+  createdAt     DateTime      @default(now())
+  skills        UserSkill[]
+  ownedProjects Project[]     @relation("ProjectOwner")
+  memberships   Membership[]
+  joinRequests  JoinRequest[]
+  actions       AgentAction[]
+}
+
+model Skill {
+  id    Int           @id @default(autoincrement())
+  name  String        @unique
+  users UserSkill[]
+  roles ProjectRole[]
+}
+
+model UserSkill {
+  userId  String
+  skillId Int
+  level   Int
+  user    User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skill   Skill @relation(fields: [skillId], references: [id])
+  @@id([userId, skillId])
+  @@index([skillId])
+}
+
+model Project {
+  id           String        @id @default(uuid())
+  ownerId      String
+  title        String
+  description  String?
+  domain       String?
+  joinCode     String        @unique
+  createdAt    DateTime      @default(now())
+  owner        User          @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  roles        ProjectRole[]
+  members      Membership[]
+  joinRequests JoinRequest[]
+}
+
+model ProjectRole {
+  id        String  @id @default(uuid())
+  projectId String
+  roleName  String
+  skillId   Int?
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  skill     Skill?  @relation(fields: [skillId], references: [id])
+  @@index([projectId])
+}
+
+model Membership {
+  projectId String
+  userId    String
+  roleName  String?
+  joinedAt  DateTime @default(now())
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@id([projectId, userId])
+  @@index([userId])
+}
+
+model JoinRequest {
+  id        String  @id @default(uuid())
+  projectId String
+  userId    String
+  message   String?
+  status    String  @default("pending")
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([projectId, status])
+}
+
+model AgentAction {
+  id        String   @id @default(uuid())
+  userId    String
+  goal      String
+  type      String
+  payload   Json
+  why       String
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
