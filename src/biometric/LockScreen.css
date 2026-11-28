@@ -1,0 +1,51 @@
+.lock-screen {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 32px 24px;
+
+  p {
+    max-width: 320px;
+  }
+}
+
+.lock-icon {
+  width: 64px;
+  height: 64px;
+  color: var(--accent);
+  margin-bottom: 8px;
+}
+
+.lock-error {
+  color: #d93025;
+  font-size: 15px;
+}
+
+.lock-button {
+  margin-top: 12px;
+  min-width: 160px;
+  font: inherit;
+  font-size: 16px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  color: var(--accent);
+  background: var(--accent-bg);
+  cursor: pointer;
+  transition: border-color 0.3s;
+
+  &:hover:not(:disabled) {
+    border-color: var(--accent-border);
+  }
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  &:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+}

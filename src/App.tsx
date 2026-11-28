@@ -3,9 +3,23 @@ import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import './App.css'
+import { useBiometricLock } from './biometric/useBiometricLock'
+import { LockScreen } from './biometric/LockScreen'
 
 function App() {
   const [count, setCount] = useState(0)
+  const lock = useBiometricLock()
+
+  if (lock.status !== 'unlocked') {
+    return (
+      <LockScreen
+        status={lock.status}
+        error={lock.error}
+        onUnlock={() => void lock.unlock()}
+        onSkip={lock.skip}
+      />
+    )
+  }
 
   return (
     <>
