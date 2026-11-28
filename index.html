@@ -5,6 +5,19 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>hackathon-app</title>
+    <script>
+      // Set the theme before the first paint so there's no flash of the wrong one.
+      // Keep the storage key in step with src/theme/useTheme.ts.
+      try {
+        var saved = localStorage.getItem('theme')
+        document.documentElement.dataset.theme =
+          saved === 'light' || saved === 'dark'
+            ? saved
+            : matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light'
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
