@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Check, Inbox, LogOut, Monitor, Moon, Sun } from 'lucide-react'
+import { Check, Fingerprint, Inbox, LogOut, Monitor, Moon, Sun } from 'lucide-react'
 import { api } from '../api.ts'
+import { isNative } from '../native.ts'
 import { THEME_CHANGE_EVENT, getTheme, setTheme } from '../theme.ts'
 import type { ThemeChoice } from '../theme.ts'
 import type { InboxMessage, UserProfile } from '../types.ts'
 import { Avatar, EmptyState, PageHeader, SkeletonList } from '../components/ui.tsx'
 
-export default function Profile({ onLogout }: { onLogout: () => void }) {
+export default function Profile({ onLogout, onLock }: { onLogout: () => void; onLock?: () => void }) {
   const [me, setMe] = useState<UserProfile | null>(null)
   const [skills, setSkills] = useState('')
   const [msgs, setMsgs] = useState<InboxMessage[]>([])
@@ -133,6 +134,12 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
           <Moon size={15} /> Dark
         </button>
       </div>
+
+      {isNative && onLock && (
+        <button type="button" className="btn soft full" onClick={onLock}>
+          <Fingerprint size={17} /> Test biometric lock
+        </button>
+      )}
 
       <div className="section-head">
         <span className="section-label">Inbox ({msgs.length})</span>

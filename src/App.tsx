@@ -86,7 +86,7 @@ export default function App() {
           <Route path="/project/:id" element={<ProjectPage />} />
           <Route path="/agent" element={<Agent />} />
           <Route path="/join" element={<Join />} />
-          <Route path="/profile" element={<Profile onLogout={logout} />} />
+          <Route path="/profile" element={<Profile onLogout={logout} onLock={lock.lockNow} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

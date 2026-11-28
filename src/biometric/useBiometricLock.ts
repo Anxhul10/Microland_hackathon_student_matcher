@@ -19,6 +19,10 @@ export type LockStatus =
 // Lock again when the app comes back after being in the background this long.
 const RELOCK_AFTER_MS = 30_000
 
+// ColorOS / Realme UI cancels a BiometricPrompt opened before the activity
+// window has focus, so wait a moment after launch or resume before prompting.
+const PROMPT_DELAY_MS = 350
+
 // Errors that just mean the prompt was dismissed: don't show them as failures.
 const DISMISSED = new Set<BiometryErrorType>([
   BiometryErrorType.userCancel,
@@ -82,17 +86,35 @@ export function useBiometricLock(enabled = true) {
     setError(null)
 
     try {
-      await BiometricAuth.authenticate({
-        reason: 'Unlock the app',
+      const info = await BiometricAuth.checkBiometry()
+      // Ask for strong biometry when the device has it; otherwise accept weak
+      // (e.g. face unlock) rather than skipping straight to the PIN.
+      const strength = info.strongBiometryIsAvailable
+        ? AndroidBiometryStrength.strong
+        : AndroidBiometryStrength.weak
+      const options = {
+        reason: 'Unlock SquadUp',
         cancelTitle: 'Cancel',
-        // Fall back to PIN / pattern / password, so users without enrolled
-        // biometry (or after too many failed tries) aren't locked out.
-        allowDeviceCredential: true,
-        androidTitle: 'Unlock',
+        androidTitle: 'Unlock SquadUp',
         androidSubtitle: 'Use your fingerprint or screen lock',
         androidConfirmationRequired: false,
-        androidBiometryStrength: AndroidBiometryStrength.strong,
-      })
+        androidBiometryStrength: strength,
+      }
+
+      try {
+        // Fall back to PIN / pattern / password, so users without enrolled
+        // biometry (or after too many failed tries) aren't locked out.
+        await BiometricAuth.authenticate({ ...options, allowDeviceCredential: true })
+      } catch (first) {
+        const userEnded =
+          first instanceof BiometryError &&
+          (DISMISSED.has(first.code) ||
+            first.code === BiometryErrorType.authenticationFailed)
+        // ColorOS / Realme UI can reject biometry combined with the device
+        // credential. If biometry itself is available, try it on its own.
+        if (userEnded || !info.isAvailable) throw first
+        await BiometricAuth.authenticate({ ...options, allowDeviceCredential: false })
+      }
       setStatus('unlocked')
     } catch (e) {
       setStatus('locked')
@@ -107,6 +129,7 @@ export function useBiometricLock(enabled = true) {
   useEffect(() => {
     if (!startsLockedRef.current) return
     let cancelled = false
+    let timer: number | undefined
 
     void (async () => {
       try {
@@ -120,7 +143,7 @@ export function useBiometricLock(enabled = true) {
           return
         }
         setStatus('locked')
-        void unlock()
+        timer = window.setTimeout(() => void unlock(), PROMPT_DELAY_MS)
       } catch (e) {
         if (cancelled) return
         setStatus('unavailable')
@@ -130,6 +153,7 @@ export function useBiometricLock(enabled = true) {
 
     return () => {
       cancelled = true
+      window.clearTimeout(timer)
     }
   }, [unlock])
 
@@ -158,7 +182,7 @@ export function useBiometricLock(enabled = true) {
         statusRef.current === 'unlocked'
       ) {
         setStatus('locked')
-        void unlock()
+        window.setTimeout(() => void unlock(), PROMPT_DELAY_MS)
       }
     }).then((h) => {
       if (removed) void h.remove()
@@ -174,5 +198,12 @@ export function useBiometricLock(enabled = true) {
   // Only offered when the device has no way to authenticate.
   const skip = useCallback(() => setStatus('unlocked'), [])
 
-  return { status, error, unlock, skip }
+  // Lock straight away, e.g. from the Profile page's "Test biometric lock".
+  const lockNow = useCallback(() => {
+    if (!canLock) return
+    setStatus('locked')
+    void unlock()
+  }, [unlock])
+
+  return { status, error, unlock, skip, lockNow }
 }
