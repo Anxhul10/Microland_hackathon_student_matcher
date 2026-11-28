@@ -304,21 +304,39 @@ app.post('/api/agent/plan', auth, async (req, res) => {
 
 app.post('/api/agent/approve', auth, async (req, res) => {
   const { drafts = [], action_id } = req.body || {}
+  if (!action_id) return res.status(400).json({ error: 'action_id required' })
+
+  const action = await prisma.agentAction.findFirst({
+    where: { id: String(action_id), userId: req.user.id, type: 'team_plan' },
+  })
+  if (!action) return res.status(404).json({ error: 'plan not found' })
+
+  const claimed = await prisma.agentAction.updateMany({
+    where: { id: action.id, status: 'pending' },
+    data: { status: 'approved' },
+  })
+  if (claimed.count === 0) return res.status(409).json({ error: 'plan already handled' })
+
+  const allowed = new Set((action.payload?.drafts || []).map((d) => String(d.to_user_id)))
+  const done = new Set()
   let sent = 0
+
   for (const d of drafts) {
-    if (!d?.to_user_id || !d?.body) continue
-    const target = await prisma.user.findUnique({ where: { id: String(d.to_user_id) } })
-    if (!target) continue
+    const to = String(d?.to_user_id || '')
+    const body = String(d?.body || '').trim().slice(0, 1000)
+    if (!allowed.has(to) || done.has(to) || !body) continue
+    done.add(to)
     await prisma.agentAction.create({
       data: {
         userId: req.user.id,
         goal: 'Send team invite',
         type: 'invite_message',
         payload: {
-          to_user_id: target.id,
+          to_user_id: to,
           from_id: req.user.id,
           from_name: req.user.name,
-          body: String(d.body),
+          body,
+          plan_id: action.id,
         },
         why: 'Approved by user in Team Finder',
         status: 'sent',
@@ -326,14 +344,9 @@ app.post('/api/agent/approve', auth, async (req, res) => {
     })
     sent += 1
   }
-  if (action_id) {
-    await prisma.agentAction.updateMany({
-      where: { id: String(action_id), userId: req.user.id },
-      data: { status: 'approved' },
-    })
-  }
   res.json({ sent })
 })
+
 
 app.get('/api/agent/actions', auth, async (req, res) => {
   const actions = await prisma.agentAction.findMany({
