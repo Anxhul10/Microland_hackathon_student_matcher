@@ -5,6 +5,7 @@ import viteLogo from './assets/vite.svg'
 import './App.css'
 import { useBiometricLock } from './biometric/useBiometricLock'
 import { LockScreen } from './biometric/LockScreen'
+import { ThemeToggle } from './theme/ThemeToggle'
 
 function App() {
   const [count, setCount] = useState(0)
@@ -23,6 +24,7 @@ function App() {
 
   return (
     <>
+      <ThemeToggle />
       <section id="center">
         <div className="hero">
           <img src={heroImg} className="base" width="170" height="179" alt="" />
