@@ -21,16 +21,26 @@ const TABS: [string, LucideIcon, string][] = [
 export default function App() {
   const [authed, setAuthed] = useState(Boolean(getToken()))
   const [locked, setLocked] = useState(isNative && Boolean(getToken()))
+  const [lockErr, setLockErr] = useState('')
   const [offline, setOffline] = useState(false)
 
   const unlock = async () => {
-    const ok = await biometricUnlock()
-    setLocked(!ok)
+    setLockErr('')
+    const res = await biometricUnlock()
+    setLocked(!res.ok)
+    if (!res.ok && res.error) setLockErr(res.error)
   }
 
   useEffect(() => {
+    let timer: number | undefined
     if (locked) {
-      void biometricUnlock().then((ok) => setLocked(!ok))
+      // Wait briefly for Activity window focus (fixes cold-start BiometricPrompt cancel on ColorOS/Realme UI)
+      timer = window.setTimeout(() => {
+        void biometricUnlock().then((res) => {
+          setLocked(!res.ok)
+          if (!res.ok && res.error) setLockErr(res.error)
+        })
+      }, 350)
     }
     const onOffline = () => setOffline(true)
     const onExpired = () => {
@@ -41,6 +51,7 @@ export default function App() {
     window.addEventListener('offline-data', onOffline)
     window.addEventListener('auth-expired', onExpired)
     return () => {
+      if (timer) window.clearTimeout(timer)
       window.removeEventListener('offline-data', onOffline)
       window.removeEventListener('auth-expired', onExpired)
     }
@@ -78,6 +89,7 @@ export default function App() {
         <div className="brand-mark"><Fingerprint size={28} /></div>
         <h1>SquadUp Locked</h1>
         <p className="muted">Verify your fingerprint or device PIN to continue.</p>
+        {lockErr && <div className="error-banner" role="alert">{lockErr}</div>}
         <button type="button" className="btn full" onClick={() => void unlock()}>
           <Fingerprint size={18} /> Unlock with biometrics
         </button>
@@ -99,7 +111,7 @@ export default function App() {
           <Route path="/project/:id" element={<ProjectPage />} />
           <Route path="/agent" element={<Agent />} />
           <Route path="/join" element={<Join />} />
-          <Route path="/profile" element={<Profile onLogout={logout} />} />
+          <Route path="/profile" element={<Profile onLogout={logout} onLock={() => { setLocked(true); void unlock() }} />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </main>

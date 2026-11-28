@@ -10,20 +10,50 @@ declare global {
 
 export const isNative = Capacitor.isNativePlatform()
 
-export async function biometricUnlock(): Promise<boolean> {
-  if (!isNative) return true
+export interface BiometricResult {
+  ok: boolean
+  error?: string
+}
+
+export async function biometricUnlock(): Promise<BiometricResult> {
+  if (!isNative) return { ok: true }
   try {
-    const { BiometricAuth } = await import('@aparajita/capacitor-biometric-auth')
+    const { BiometricAuth, AndroidBiometryStrength } = await import('@aparajita/capacitor-biometric-auth')
     const info = await BiometricAuth.checkBiometry()
-    if (!info.isAvailable) return true
-    await BiometricAuth.authenticate({
-      reason: 'Unlock SquadUp',
-      allowDeviceCredential: true,
-      androidTitle: 'SquadUp',
-    })
-    return true
-  } catch {
-    return false
+    if (!info.isAvailable && !info.deviceIsSecure) return { ok: true }
+
+    const strength = info.strongBiometryIsAvailable
+      ? AndroidBiometryStrength.strong
+      : AndroidBiometryStrength.weak
+
+    try {
+      await BiometricAuth.authenticate({
+        reason: 'Unlock SquadUp',
+        allowDeviceCredential: true,
+        androidTitle: 'SquadUp',
+        androidBiometryStrength: strength,
+      })
+      return { ok: true }
+    } catch (firstErr) {
+      const code = (firstErr as { code?: string }).code || ''
+      if (code === 'userCancel' || code === 'authenticationFailed') {
+        return { ok: false, error: (firstErr as Error).message || 'Authentication cancelled' }
+      }
+      // ColorOS / Realme UI sometimes rejects BIOMETRIC_WEAK | DEVICE_CREDENTIAL; retry pure biometry
+      if (info.isAvailable) {
+        await BiometricAuth.authenticate({
+          reason: 'Unlock SquadUp',
+          allowDeviceCredential: false,
+          cancelTitle: 'Cancel',
+          androidTitle: 'SquadUp',
+          androidBiometryStrength: strength,
+        })
+        return { ok: true }
+      }
+      throw firstErr
+    }
+  } catch (e) {
+    return { ok: false, error: (e as Error).message || 'Biometric unlock failed' }
   }
 }
 
