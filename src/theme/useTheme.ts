@@ -1,52 +1,30 @@
 import { useCallback, useEffect, useState } from 'react'
+import { THEME_CHANGE_EVENT, getTheme, setTheme as saveTheme } from '../theme.ts'
 
 export type Theme = 'light' | 'dark'
 
-// Keep in step with the inline script in index.html.
-const STORAGE_KEY = 'theme'
 const systemDark = () => matchMedia('(prefers-color-scheme: dark)')
 
-function savedTheme(): Theme | null {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY)
-    return value === 'light' || value === 'dark' ? value : null
-  } catch {
-    return null
-  }
-}
-
-function initialTheme(): Theme {
-  // index.html has already set this before React started.
-  const current = document.documentElement.dataset.theme
-  if (current === 'light' || current === 'dark') return current
-  return savedTheme() ?? (systemDark().matches ? 'dark' : 'light')
-}
+// The saved choice from src/theme.ts, or the system setting if there isn't one.
+const resolveTheme = (): Theme =>
+  getTheme() ?? (systemDark().matches ? 'dark' : 'light')
 
 export function useTheme() {
-  const [theme, setThemeState] = useState<Theme>(initialTheme)
+  const [theme, setThemeState] = useState<Theme>(resolveTheme)
 
+  // Follow the system setting, and changes made elsewhere (the Profile page).
   useEffect(() => {
-    document.documentElement.dataset.theme = theme
-  }, [theme])
-
-  // Until the user picks a theme, follow the system setting as it changes.
-  useEffect(() => {
+    const sync = () => setThemeState(resolveTheme())
     const query = systemDark()
-    const onChange = (e: MediaQueryListEvent) => {
-      if (savedTheme() === null) setThemeState(e.matches ? 'dark' : 'light')
+    query.addEventListener('change', sync)
+    window.addEventListener(THEME_CHANGE_EVENT, sync)
+    return () => {
+      query.removeEventListener('change', sync)
+      window.removeEventListener(THEME_CHANGE_EVENT, sync)
     }
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
   }, [])
 
-  const setTheme = useCallback((next: Theme) => {
-    try {
-      localStorage.setItem(STORAGE_KEY, next)
-    } catch {
-      // Storage unavailable: the choice still applies until the app closes.
-    }
-    setThemeState(next)
-  }, [])
+  const setTheme = useCallback((next: Theme) => saveTheme(next), [])
 
   const toggle = useCallback(
     () => setTheme(theme === 'dark' ? 'light' : 'dark'),

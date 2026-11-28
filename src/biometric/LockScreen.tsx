@@ -6,9 +6,17 @@ type Props = {
   error: string | null
   onUnlock: () => void
   onSkip: () => void
+  // Lets someone who can't unlock leave by signing out instead.
+  onSignOut?: () => void
 }
 
-export function LockScreen({ status, error, onUnlock, onSkip }: Props) {
+export function LockScreen({
+  status,
+  error,
+  onUnlock,
+  onSkip,
+  onSignOut,
+}: Props) {
   const busy = status === 'checking' || status === 'authenticating'
 
   return (
@@ -61,6 +69,16 @@ export function LockScreen({ status, error, onUnlock, onSkip }: Props) {
           >
             {status === 'authenticating' ? 'Waiting…' : 'Unlock'}
           </button>
+          {onSignOut && (
+            <button
+              type="button"
+              className="lock-button lock-button-ghost"
+              onClick={onSignOut}
+              disabled={status === 'authenticating'}
+            >
+              Sign out
+            </button>
+          )}
         </>
       )}
     </main>

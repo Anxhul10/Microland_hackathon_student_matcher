@@ -1,72 +1,37 @@
-# Hackathon App
+# SquadUp — Student Team Matcher
 
-A React + TypeScript application packaged for Android using Capacitor. The same React frontend runs on the web and inside the Android app.
+A React + TypeScript + Capacitor 8 mobile & web app backed by a Node.js / Express + Prisma API.
 
-## Prerequisites
+```
+├── src/        React 19 + TypeScript mobile-first UI (Explore, Team Finder, QR Join, Profile)
+├── android/    Capacitor 8 native Android project (biometric lock, QR scanner, push guard)
+└── backend/    Express + Prisma ORM API (SQLite locally, Groq tool-calling agent, 508-user seed)
+```
 
-- Node.js and npm
-- Android Studio
-- Android SDK
-- Android device with USB debugging enabled (or an emulator)
+## Run locally
 
-## Setup
+**1. Backend**
+```bash
+cd backend
+npm install
+cp .env.example .env        # optional: add GROQ_API_KEY
+npx prisma generate
+npx prisma db push
+node prisma/seed.js         # seeds 508 builders + 10 projects (demo@squadup.dev / demo1234)
+npm start                   # http://localhost:5000
+```
 
-Clone the repository and install dependencies:
-
+**2. Web**
 ```bash
 npm install
+cp .env.example .env        # set VITE_API_URL (http://localhost:5000 for web, LAN IP for phone)
+npm run dev                 # http://localhost:5173
 ```
 
-## Web Development
-
-Start the Vite development server:
-
-```bash
-npm run dev
-```
-
-## Android Development
-
-Build the React frontend:
-
+**3. Android**
 ```bash
 npm run build
-```
-
-Sync the frontend and native dependencies with Android:
-
-```bash
 npx cap sync android
-```
-
-Open the Android project in Android Studio:
-
-```bash
 npx cap open android
 ```
-
-Select your device or emulator and click **Run ▶**.
-
-Alternatively, build, sync, and run directly:
-
-```bash
-npm run android
-```
-
-## After Making Changes
-
-Whenever you modify the React frontend, run:
-
-```bash
-npm run build
-npx cap sync android
-```
-
-Then run the app again from Android Studio.
-
-## Notes
-
-- React handles the UI using standard HTML, CSS, and TypeScript.
-- Capacitor packages the web application inside a native Android app.
-- Native device features are accessed through Capacitor plugins.
-- Native plugin or configuration changes require `npx cap sync android`.
+Or run `./gradlew assembleDebug` inside `android/`.
