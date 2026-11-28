@@ -7,6 +7,7 @@ import jwt from 'jsonwebtoken'
 import { PrismaClient } from '@prisma/client'
 import { makePlan } from './agent.js'
 import { formatUser, norm, rankUsers } from './matching.js'
+import { sendPush } from './push.js'
 
 const prisma = new PrismaClient()
 const app = express()
@@ -138,7 +139,26 @@ app.put('/api/me', auth, async (req, res) => {
   res.json(formatUser(updated))
 })
 
-app.post('/api/me/push-token', auth, (_req, res) => res.json({ ok: true }))
+// ---------- push notifications ----------
+// The app sends its FCM token after login; one row per device.
+app.post('/api/me/push-token', auth, async (req, res) => {
+  const token = String(req.body?.token || '').trim()
+  if (!token || token.length > 4096) return res.status(400).json({ error: 'token required' })
+  const platform = String(req.body?.platform || 'android').slice(0, 20)
+  await prisma.pushToken.upsert({
+    where: { token },
+    update: { userId: req.user.id, platform },
+    create: { token, userId: req.user.id, platform },
+  })
+  res.json({ ok: true })
+})
+
+// Called on sign-out, so this device stops getting the previous user's notifications.
+app.delete('/api/me/push-token', auth, async (req, res) => {
+  const token = String(req.body?.token || '').trim()
+  if (token) await prisma.pushToken.deleteMany({ where: { token, userId: req.user.id } })
+  res.json({ ok: true })
+})
 
 app.get('/api/users', auth, async (req, res) => {
   const q = norm(req.query.q)
@@ -231,6 +251,7 @@ app.post('/api/projects/join', auth, async (req, res) => {
   const code = String(req.body?.code || '').trim()
   const p = await prisma.project.findUnique({ where: { joinCode: code }, include: PROJECT_INCLUDE })
   if (!p) return res.status(404).json({ error: 'Invalid code' })
+  const already = p.ownerId === req.user.id || p.members.some((m) => m.userId === req.user.id)
   await prisma.membership.upsert({
     where: { projectId_userId: { projectId: p.id, userId: req.user.id } },
     update: {},
@@ -238,6 +259,13 @@ app.post('/api/projects/join', auth, async (req, res) => {
   })
   const full = await prisma.project.findUnique({ where: { id: p.id }, include: PROJECT_INCLUDE })
   res.json(formatProject(full, { withMembers: true }))
+  if (!already) {
+    void sendPush(prisma, [p.ownerId], {
+      title: 'New teammate',
+      body: `${req.user.name} joined ${p.title}`,
+      route: `/project/${p.id}`,
+    })
+  }
 })
 
 // ---------- join requests ----------
@@ -248,6 +276,13 @@ app.post('/api/projects/:pid/requests', auth, async (req, res) => {
     data: { projectId: p.id, userId: req.user.id, message: req.body?.message || '' },
   })
   res.status(201).json(jr)
+  if (p.ownerId !== req.user.id) {
+    void sendPush(prisma, [p.ownerId], {
+      title: 'Join request',
+      body: `${req.user.name} wants to join ${p.title}`,
+      route: `/project/${p.id}`,
+    })
+  }
 })
 
 app.get('/api/projects/:pid/requests', auth, async (req, res) => {
@@ -278,6 +313,14 @@ app.post('/api/requests/:rid/respond', auth, async (req, res) => {
     })
   }
   res.json(updated)
+  void sendPush(prisma, [jr.userId], {
+    title: status === 'accepted' ? "You're in!" : 'Join request declined',
+    body:
+      status === 'accepted'
+        ? `${req.user.name} accepted you into ${jr.project.title}`
+        : `${req.user.name} declined your request for ${jr.project.title}`,
+    route: `/project/${jr.projectId}`,
+  })
 })
 
 // ---------- agent (propose -> AgentAction -> user approves -> send) ----------
@@ -305,6 +348,7 @@ app.post('/api/agent/plan', auth, async (req, res) => {
 app.post('/api/agent/approve', auth, async (req, res) => {
   const { drafts = [], action_id } = req.body || {}
   let sent = 0
+  const invited = []
   for (const d of drafts) {
     if (!d?.to_user_id || !d?.body) continue
     const target = await prisma.user.findUnique({ where: { id: String(d.to_user_id) } })
@@ -325,6 +369,7 @@ app.post('/api/agent/approve', auth, async (req, res) => {
       },
     })
     sent += 1
+    invited.push(target.id)
   }
   if (action_id) {
     await prisma.agentAction.updateMany({
@@ -333,6 +378,11 @@ app.post('/api/agent/approve', auth, async (req, res) => {
     })
   }
   res.json({ sent })
+  void sendPush(prisma, invited, {
+    title: 'Team invite',
+    body: `${req.user.name} invited you to their hackathon team`,
+    route: '/profile',
+  })
 })
 
 app.get('/api/agent/actions', auth, async (req, res) => {
