@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
+import { ThemeToggle } from '../theme/ThemeToggle'
 
 const PALETTE = ['#4f46e5', '#0284c7', '#059669', '#d97706', '#db2777', '#7c3aed']
 
@@ -31,7 +32,10 @@ export function PageHeader({ title, subtitle, right }: { title: string; subtitle
         <h2>{title}</h2>
         {subtitle && <span className="appbar-sub">{subtitle}</span>}
       </div>
-      {right}
+      <div className="appbar-actions">
+        {right}
+        <ThemeToggle />
+      </div>
     </header>
   )
 }

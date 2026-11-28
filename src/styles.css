@@ -141,6 +141,7 @@ main {
 }
 .appbar-title { display: flex; flex-direction: column; gap: 1px; }
 .appbar-sub { font-size: 0.78rem; color: var(--muted); }
+.appbar-actions { display: flex; align-items: center; gap: 8px; }
 
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field-label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }

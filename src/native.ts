@@ -10,23 +10,6 @@ declare global {
 
 export const isNative = Capacitor.isNativePlatform()
 
-export async function biometricUnlock(): Promise<boolean> {
-  if (!isNative) return true
-  try {
-    const { BiometricAuth } = await import('@aparajita/capacitor-biometric-auth')
-    const info = await BiometricAuth.checkBiometry()
-    if (!info.isAvailable) return true
-    await BiometricAuth.authenticate({
-      reason: 'Unlock SquadUp',
-      allowDeviceCredential: true,
-      androidTitle: 'SquadUp',
-    })
-    return true
-  } catch {
-    return false
-  }
-}
-
 export async function scanQR(): Promise<string | null> {
   if (!isNative) return window.prompt('Enter join code (QR scanning works in the mobile app):')
   const { BarcodeScanner } = await import('@capacitor-mlkit/barcode-scanning')

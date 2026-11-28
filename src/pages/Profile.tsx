@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Check, Inbox, LogOut, Monitor, Moon, Sun } from 'lucide-react'
 import { api } from '../api.ts'
-import { getTheme, setTheme } from '../theme.ts'
+import { THEME_CHANGE_EVENT, getTheme, setTheme } from '../theme.ts'
 import type { ThemeChoice } from '../theme.ts'
 import type { InboxMessage, UserProfile } from '../types.ts'
 import { Avatar, EmptyState, PageHeader, SkeletonList } from '../components/ui.tsx'
@@ -15,6 +15,12 @@ export default function Profile({ onLogout }: { onLogout: () => void }) {
   const [saved, setSaved] = useState(false)
   const [saving, setSaving] = useState(false)
   const [err, setErr] = useState('')
+
+  useEffect(() => {
+    const sync = () => setT(getTheme() || 'system')
+    window.addEventListener(THEME_CHANGE_EVENT, sync)
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, sync)
+  }, [])
 
   useEffect(() => {
     let active = true

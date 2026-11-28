@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
-import { Compass, Fingerprint, QrCode, Search, User, WifiOff } from 'lucide-react'
+import { Compass, QrCode, Search, User, WifiOff } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { api, getToken, setToken } from './api.ts'
-import { biometricUnlock, isNative, registerPush } from './native.ts'
+import { isNative, registerPush } from './native.ts'
+import { useBiometricLock } from './biometric/useBiometricLock'
+import { LockScreen } from './biometric/LockScreen'
 import Login from './pages/Login.tsx'
 import Feed from './pages/Feed.tsx'
 import ProjectPage from './pages/ProjectPage.tsx'
@@ -20,23 +22,15 @@ const TABS: [string, LucideIcon, string][] = [
 
 export default function App() {
   const [authed, setAuthed] = useState(Boolean(getToken()))
-  const [locked, setLocked] = useState(isNative && Boolean(getToken()))
   const [offline, setOffline] = useState(false)
-
-  const unlock = async () => {
-    const ok = await biometricUnlock()
-    setLocked(!ok)
-  }
+  // Only lock when someone is signed in: there's nothing to protect otherwise.
+  const lock = useBiometricLock(authed)
 
   useEffect(() => {
-    if (locked) {
-      void biometricUnlock().then((ok) => setLocked(!ok))
-    }
     const onOffline = () => setOffline(true)
     const onExpired = () => {
       setToken(null)
       setAuthed(false)
-      setLocked(false)
     }
     window.addEventListener('offline-data', onOffline)
     window.addEventListener('auth-expired', onExpired)
@@ -44,8 +38,6 @@ export default function App() {
       window.removeEventListener('offline-data', onOffline)
       window.removeEventListener('auth-expired', onExpired)
     }
-    // run cold-start lock & event listeners once on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   useEffect(() => {
@@ -64,25 +56,20 @@ export default function App() {
   if (!authed) {
     return (
       <Login
-        onAuth={() => {
-          setAuthed(true)
-          setLocked(false)
-        }}
+        onAuth={() => setAuthed(true)}
       />
     )
   }
 
-  if (locked) {
+  if (lock.status !== 'unlocked') {
     return (
-      <div className="center-screen center">
-        <div className="brand-mark"><Fingerprint size={28} /></div>
-        <h1>SquadUp Locked</h1>
-        <p className="muted">Verify your fingerprint or device PIN to continue.</p>
-        <button type="button" className="btn full" onClick={() => void unlock()}>
-          <Fingerprint size={18} /> Unlock with biometrics
-        </button>
-        <button type="button" className="btn ghost full" onClick={logout}>Sign out</button>
-      </div>
+      <LockScreen
+        status={lock.status}
+        error={lock.error}
+        onUnlock={() => void lock.unlock()}
+        onSkip={lock.skip}
+        onSignOut={logout}
+      />
     )
   }
 

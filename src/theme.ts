@@ -1,4 +1,6 @@
 const KEY = 'theme'
+// Fired on window after the choice changes, so every theme control stays in step.
+export const THEME_CHANGE_EVENT = 'theme-change'
 
 export type ThemeChoice = 'light' | 'dark' | null
 
@@ -25,4 +27,5 @@ export function setTheme(t: ThemeChoice): void {
     // ignore storage failures
   }
   applyTheme(t)
+  window.dispatchEvent(new Event(THEME_CHANGE_EVENT))
 }
