@@ -288,7 +288,13 @@ app.post('/api/agent/plan', auth, async (req, res) => {
   const minPct = Number.isFinite(rawPct) ? Math.max(0, Math.min(100, Math.round(rawPct))) : 0
 
   const users = await prisma.user.findMany({ include: USER_INCLUDE })
-  const plan = await makePlan(req.user, users, goal, minPct)
+    const plan = await makePlan(req.user, users, goal, minPct, {
+    loadMyProjects: () =>
+      prisma.project.findMany({
+        where: { OR: [{ ownerId: req.user.id }, { members: { some: { userId: req.user.id } } }] },
+        include: PROJECT_INCLUDE,
+      }),
+  })
   const action = await prisma.agentAction.create({
     data: {
       userId: req.user.id,
